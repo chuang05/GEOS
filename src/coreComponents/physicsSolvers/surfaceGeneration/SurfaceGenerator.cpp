@@ -4200,6 +4200,10 @@ void SurfaceGenerator::markRuptureFaceFromNode( localIndex const nodeIndex,
 
       eligibleFaces.emplace_back( faceIndex );
 
+      // Keep exactly one ratio per eligible face so that faceSIFToToughnessRatio[i]
+      // stays aligned with eligibleFaces[i]. A face with several tip edges uses its largest
+      // ratio; a face with no tip edge gets -max so it never wins the >=3-face selection.
+      real64 faceRatio = -std::numeric_limits< real64 >::max();
       for( localIndex const edgeIndex : faceToEdgeMap[ faceIndex ] )
       {
         if( m_tipEdges.contains( edgeIndex ))
@@ -4211,11 +4215,13 @@ void SurfaceGenerator::markRuptureFaceFromNode( localIndex const nodeIndex,
           LvArray::tensorOps::normalize< 3 >( direction );
           faceToughness = std::fabs( LvArray::tensorOps::AiBi< 3 >( direction, KIC[faceIndex] )) + 1e-108;
 
-          faceSIFToToughnessRatio.emplace_back( SIFonFace[faceIndex]/faceToughness );
-          highestSIF = std::max( highestSIF, SIFonFace[faceIndex]/faceToughness );
-          lowestSIF = std::min( lowestSIF, SIFonFace[faceIndex]/faceToughness );
+          real64 const ratio = SIFonFace[faceIndex]/faceToughness;
+          faceRatio = std::max( faceRatio, ratio );
+          highestSIF = std::max( highestSIF, ratio );
+          lowestSIF = std::min( lowestSIF, ratio );
         }
       }
+      faceSIFToToughnessRatio.emplace_back( faceRatio );
     }
   }
 
